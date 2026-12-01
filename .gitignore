@@ -5,3 +5,11 @@ __pycache__/
 data/
 *.log
 *.partial
+
+# Local biological datasets and generated results
+/data/
+/.venv/
+/backups/
+/*.slurm
+/*.log
+__pycache__/

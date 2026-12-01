@@ -99,16 +99,41 @@ def prepare_annotations(root, gtf=None, download=True, force=False, use_panther=
     return outputs
 
 
-def prepare_eqtl(root):
+def prepare_eqtl(root, version="v11"):
     root = Path(root)
-    files = sorted((root / 'data' / 'raw' / 'gtex' / 'GTEx_Analysis_v7_eQTL').glob('*signif_variant_gene_pairs.txt.gz'))
-    if not files:
-        raise FileNotFoundError('No GTEx significant variant-gene pairs found')
-    outdir = root / 'data' / 'processed' / 'eqtl'
-    for file in files:
-        eqtl_to_bedlike(file, outdir / (file.name[:-7] + '.bed'), tissue=file.name.split('.signif_')[0])
-    return len(files)
+    base = root / "data" / "raw" / "gtex"
 
+    if version == "v11":
+        files = sorted(
+            (base / "GTEx_Analysis_v11_eQTL").glob(
+                "*.v11.eQTLs.signif_pairs.parquet"
+            )
+        )
+    elif version == "v7":
+        files = sorted(
+            (base / "GTEx_Analysis_v7_eQTL").glob(
+                "*signif_variant_gene_pairs.txt.gz"
+            )
+        )
+    else:
+        raise ValueError(f"Unsupported GTEx version: {version}")
+
+    if not files:
+        raise FileNotFoundError(
+            f"No GTEx {version} significant eQTL files found"
+        )
+
+    outdir = root / "data" / "processed" / "eqtl"
+
+    for file in files:
+        tissue = file.name.split(".")[0]
+        output = outdir / (
+            tissue + ".signif_variant_gene_pairs.bed"
+        )
+
+        eqtl_to_bedlike(file, output, tissue=tissue)
+
+    return len(files)
 
 def prepare_tad(root):
     root = Path(root)

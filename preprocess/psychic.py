@@ -54,7 +54,7 @@ def process_psychic_directory(input_dir: Path, output_dir: Path):
     input_dir = Path(input_dir)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    beds = list(input_dir.glob("*.bed"))
+    beds = sorted(input_dir.glob("*.enh_1e-4.bed"))
     if not beds:
         raise FileNotFoundError(f"No BED files found in {input_dir}")
     results = []

@@ -18,7 +18,7 @@ Commands:
   download [steps]      Download public data (gtex,psychic,encode or subset)
   annotations ...       Build promoter/exon/TSS files (see --help)
   psychic               Clean PSYCHIC BEDs (remove negative coordinates)
-  all                   download + full preprocessing (annotations, eQTL, TAD, PSYCHIC)
+  all                   full preprocessing (supports --offline --gtex-version v11 --gtf FILE)
 
 Examples:
   $0 check

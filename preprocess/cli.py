@@ -18,6 +18,7 @@ from .psychic import process_psychic_directory, remove_negative_coordinates
 from .eqtl import eqtl_to_bedlike
 from .tad import format_domain_bed
 from .auto import prepare_annotations, prepare_eqtl, prepare_tad
+import json
 
 
 def repo_root() -> Path:
@@ -63,7 +64,7 @@ def cmd_psychic(args):
         # Default: process the data directory if present
         data_dir = repo_root() / "heirarchicalTAD" / "data"
         if data_dir.is_dir():
-            process_psychic_directory(data_dir, data_dir)
+            process_psychic_directory(data_dir, root / 'data' / 'processed' / 'psychic')
         else:
             print("No PSYCHIC data directory found. Download first or specify --dir.")
 
@@ -90,20 +91,40 @@ def cmd_all(args):
     if invalid:
         raise ValueError(f'Unknown download steps: {sorted(invalid)}')
     if not args.offline:
+        if args.gtex_version == 'v11' and 'gtex' in steps:
+            raise ValueError('GTEx V11 must be supplied as a local TAR; use --offline')
         cmd_download(args)
+    if args.gtex_version == 'v11' and args.gtf is None and args.offline:
+        default_gtf = root / 'data' / 'processed' / 'sources' / 'gencode.v47.annotation.gtf.gz'
+        if not default_gtf.exists():
+            raise FileNotFoundError('V11 requires a GRCh38 GTF: pass --gtf /path/to/GRCh38.gtf.gz or place gencode.v47.annotation.gtf.gz in data/processed/sources/')
     if 'psychic' in steps:
         data_dir = root / 'data' / 'raw' / 'psychic'
         beds = list(data_dir.glob('*.bed')) if data_dir.exists() else []
         if not beds:
             raise FileNotFoundError('No PSYCHIC BED files; download or supply them')
-        process_psychic_directory(data_dir, data_dir)
+        process_psychic_directory(data_dir, root / 'data' / 'processed' / 'psychic')
     outputs = prepare_annotations(root, gtf=args.gtf, download=not args.offline, force=args.force,
-                                  use_panther=args.use_panther)
+                                  use_panther=args.use_panther, version=args.gtex_version)
     if 'gtex' in steps:
-        print('eQTL files converted:', prepare_eqtl(root))
+        print('eQTL files converted:', prepare_eqtl(root, version=args.gtex_version))
     if 'encode' in steps:
         print('TAD files formatted:', prepare_tad(root))
+    manifest = {
+        'gtex_version': args.gtex_version,
+        'eqtl_assembly': 'GRCh38' if args.gtex_version == 'v11' else 'GRCh37',
+        'annotations_assembly': 'GRCh38' if args.gtex_version == 'v11' else 'GRCh37',
+        'encode_assembly': 'GRCh37/hg19 (not lifted)',
+        'psychic_assembly': 'original source coordinates (not lifted; human and mouse files)',
+        'integration_ready': args.gtex_version == 'v7',
+        'warning': 'Do not intersect V11 eQTL/annotations with original ENCODE or PSYCHIC intervals until assembly and species are reconciled.'
+    }
+    report = root / 'data' / 'processed' / 'preprocessing_manifest.json'
+    report.write_text(json.dumps(manifest, indent=2) + '\n')
     print('Completed preprocessing:', {k: str(v) for k, v in outputs.items()})
+    print('Assembly manifest:', report)
+    if args.gtex_version == 'v11':
+        print('WARNING: V11 eQTL and annotation outputs are GRCh38; original ENCODE/PSYCHIC outputs are NOT integrated or lifted.')
 
 
 def main():
@@ -155,9 +176,10 @@ def main():
 
     p_all = sub.add_parser("all", help="Download and preprocess annotations, GTEx, PSYCHIC, and ENCODE")
     p_all.add_argument("--steps", default="gtex,psychic,encode")
+    p_all.add_argument("--gtex-version", choices=["v7", "v11"], default="v7")
     p_all.add_argument("--force", action="store_true")
     p_all.add_argument("--offline", action="store_true", help="Use locally supplied data without network")
-    p_all.add_argument("--gtf", help="Local GRCh37 Ensembl GTF or GTF.gz (otherwise download release 87)")
+    p_all.add_argument("--gtf", help="Local GTF/GTF.gz matching the chosen GTEx genome assembly")
     p_all.add_argument("--use-panther", action="store_true")
     p_all.set_defaults(func=cmd_all)
 
